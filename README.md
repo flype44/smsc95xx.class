@@ -9,7 +9,7 @@ no network driver for it on AmigaOS. `smsc95xx.class` is a class for the Poseido
 that binds to the LAN95xx and provides `smsc95xx.device`, a SANA-II network device that
 Roadshow (and any other SANA-II stack) can use.
 
-> **Status: work in progress (version 0.17).** It works and is stable in the tests done so
+> **Status: work in progress (version 0.18).** It works and is stable in the tests done so
 > far (DHCP, ping, large downloads and uploads, a USB stick on the same hub), but it is young:
 > it has been tested on one machine only, see [Status and limits](#status-and-limits).
 
