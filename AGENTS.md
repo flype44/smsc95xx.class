@@ -21,7 +21,11 @@ make PREFIX=<toolchain> SANA_INC=<NDK>/SANA+RoadshowTCP-IP/include
 make PREFIX=<toolchain> fpucheck
 ```
 
-Output: `build/smsc95xx.class`. The build is `-nostdlib -m68040 -msoft-float`. With this NDK
+Output: `build/smsc95xx.class` (Poseidon 4.x) and `build/smsc95xx.usbclass` (Neptune, the same
+sources with `-DSTACK_NEPTUNE`; what differs is in one block at the head of
+`src/smsc95xx.class.c`, the function table at its end and one offset in `include/psd_api.h`).
+A change must leave the Poseidon binary as it was unless it is meant for it: build before and
+after with the same `DATE=` and compare. The build is `-nostdlib -m68040 -msoft-float`. With this NDK
 `STRPTR` is `unsigned char *`, hence `-Wno-pointer-sign`. No FPU instruction is allowed
 (`make fpucheck` must pass). A `-nostdlib` build has no `NewList()`, `memcpy()` or libgcc:
 supply what is needed and keep integer division on constants.

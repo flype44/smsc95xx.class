@@ -3,7 +3,8 @@
 # Toolchain: bebbo's amiga-gcc (m68k-amigaos-gcc). Override CC/PREFIX if it
 # lives elsewhere:   make PREFIX=/opt/amiga
 #
-#   make              build build/smsc95xx.class
+#   make              build build/smsc95xx.class (Poseidon 4.x) and
+#                     build/smsc95xx.usbclass (Neptune): one source, two stacks
 #   make fpucheck     prove the binary contains no FPU instructions
 #   make clean
 
@@ -32,10 +33,11 @@ CFLAGS := -nostdlib -nostartfiles -O2 -Wall -Wextra -Werror \
 # src/smsc95xx.class.c MUST come first: _start() has to land at text offset 0.
 SRCS := src/smsc95xx.class.c src/lan95.c src/platform.c src/data.c src/sana.c
 BIN  := $(BUILD)/smsc95xx.class
+NEP  := $(BUILD)/smsc95xx.usbclass
 HDRS := $(wildcard include/*.h)
 
 .PHONY: all clean fpucheck
-all: $(BIN)
+all: $(BIN) $(NEP)
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -47,8 +49,13 @@ $(BIN): $(SRCS) $(HDRS) | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(SRCS)
 	@ls -la $@
 
-fpucheck: $(BIN)
-	@n=$$($(OBJDUMP) -d $(BIN) 2>/dev/null | awk -F'\t' 'NF>=3 {split($$3,a," "); print a[1]}' | grep -ciE '^f'); \
+# The same sources for Neptune (see STACK_NEPTUNE in src/smsc95xx.class.c)
+$(NEP): $(SRCS) $(HDRS) $(BIN) | $(BUILD)
+	$(CC) $(CFLAGS) -DSTACK_NEPTUNE -o $@ $(SRCS)
+	@ls -la $@
+
+fpucheck: $(BIN) $(NEP)
+	@n=$$($(OBJDUMP) -d $(BIN) $(NEP) 2>/dev/null | awk -F'\t' 'NF>=3 {split($$3,a," "); print a[1]}' | grep -ciE '^f'); \
 	  if [ "$$n" -eq 0 ]; then echo "no FPU instructions"; else echo "FPU instructions: $$n"; exit 1; fi
 
 clean:

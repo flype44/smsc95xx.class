@@ -80,7 +80,11 @@
 #define PSD_LVO_ADDERRORMSGA    240
 #define PSD_LVO_FINDINTERFACEA  396
 #define PSD_LVO_FINDENDPOINTA   402
+#ifdef STACK_NEPTUNE
+#define PSD_LVO_BORROWLOCKSWAIT 576   /* Neptune keeps the AROS offset (neptune.sfd) */
+#else
 #define PSD_LVO_BORROWLOCKSWAIT 582   /* AROS has -576: 4.5 has one more function before it */
+#endif
 
 static inline void psdDelayMS(struct Library *b, ULONG ms)
 {

@@ -41,10 +41,24 @@
 #define CLASS_DATE "00.00.0000"
 #endif
 
-#define CLASS_NAME  "smsc95xx.class"
+/*
+ * The USB stack this binary is for. The default is Poseidon 4.x; -DSTACK_NEPTUNE
+ * builds the class for Neptune, the fork of the AROS Poseidon: its library has
+ * another name, its classes end in .usbclass, and it reaches a class through
+ * the three vectors of the AROS layout (see the function table at the end).
+ * The library calls the class makes are at the same offsets in both, but one
+ * (include/psd_api.h).
+ */
+#ifdef STACK_NEPTUNE
+#define CLASS_NAME      "smsc95xx.usbclass"
+#define STACK_LIBNAME   "neptune.library"
+#define STACK_LIBVER    6
+#else
+#define CLASS_NAME      "smsc95xx.class"
+#define STACK_LIBNAME   "poseidon.library"
+#define STACK_LIBVER    4
+#endif
 #define CLASS_PRI   0
-
-#define OPENLIB_POSEIDON_VER    4
 
 struct ExecBase    *SysBase;
 struct Library     *UtilityBase;
@@ -573,7 +587,7 @@ static void smsc95xx_task(void)
     ULONG args[2];
 
     do {
-        if (!(b->ps = OpenLibrary("poseidon.library", OPENLIB_POSEIDON_VER)))
+        if (!(b->ps = OpenLibrary(STACK_LIBNAME, STACK_LIBVER)))
             break;
 
         if (!(b->iobuf = AllocVec(16, MEMF_PUBLIC | MEMF_CLEAR))) {
@@ -639,7 +653,7 @@ static struct Smsc95xxBinding *bind_force(struct Smsc95xxClass *cb, APTR pd)
     struct Smsc95xxBinding *b;
     struct Task *task;
 
-    if (!(ps = OpenLibrary("poseidon.library", OPENLIB_POSEIDON_VER)))
+    if (!(ps = OpenLibrary(STACK_LIBNAME, STACK_LIBVER)))
         return NULL;
 
     if (!(b = AllocVec(sizeof(*b), MEMF_PUBLIC | MEMF_CLEAR))) {
@@ -685,7 +699,7 @@ static struct Smsc95xxBinding *bind_attempt(struct Smsc95xxClass *cb, APTR pd)
     ULONG vid = 0, pid = 0;
     struct TagItem tags[3];
 
-    if (!(ps = OpenLibrary("poseidon.library", OPENLIB_POSEIDON_VER)))
+    if (!(ps = OpenLibrary(STACK_LIBNAME, STACK_LIBVER)))
         return NULL;
 
     tags[0].ti_Tag = DA_VendorID;
@@ -921,7 +935,12 @@ static ULONG lib_reserved(void)
  * Poseidon 4.5 binds devices by calling these vectors directly (the
  * usbDoMethodA binding methods are only a second route to the same code).
  * The AROS layout (entry points at -30/-36/-42) does NOT apply here.
+ *
+ * Neptune keeps the AROS layout: -30 usbGetAttrsA, -36 usbSetAttrsA,
+ * -42 usbDoMethodA, and binds through the methods of usbDoMethodA only
+ * (neptune_class.sfd of the Neptune sources).
  */
+#ifndef STACK_NEPTUNE
 static ULONG lib_no_interface(void)
 {
     return 0;                   /* this class binds whole devices only */
@@ -930,6 +949,7 @@ static ULONG lib_no_interface(void)
 static void lib_no_release(void)
 {
 }
+#endif
 
 struct Smsc95xxBinding *usbAttemptDeviceBinding(
     APTR dev asm("a0"), struct Smsc95xxClass *cb asm("a6"));
@@ -961,6 +981,11 @@ static const APTR func_table[] = {
     (APTR)lib_close,
     (APTR)lib_expunge,
     (APTR)lib_reserved,
+#ifdef STACK_NEPTUNE
+    (APTR)usbGetAttrsA,         /* -30 */
+    (APTR)usbSetAttrsA,         /* -36 */
+    (APTR)usbDoMethodA,         /* -42 */
+#else
     (APTR)lib_no_interface,     /* -30 AttemptInterfaceBinding */
     (APTR)lib_no_release,       /* -36 ReleaseInterfaceBinding */
     (APTR)usbAttemptDeviceBinding, /* -42 */
@@ -970,6 +995,7 @@ static const APTR func_table[] = {
     (APTR)usbGetAttrsA,         /* -66 */
     (APTR)usbSetAttrsA,         /* -72 */
     (APTR)usbDoMethodA,         /* -78 */
+#endif
     (APTR)-1
 };
 

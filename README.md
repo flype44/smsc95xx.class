@@ -28,6 +28,19 @@ Roadshow (and any other SANA-II stack) can use.
 Other Raspberry Pi models, other Poseidon versions and other TCP/IP stacks have **not** been
 tested.
 
+### Neptune
+
+The same sources also build `smsc95xx.usbclass` for **Neptune**, the fork of the AROS Poseidon
+whose classes Poseidon 4.x cannot load and the other way round. Three things differ, all chosen
+at compile time (`STACK_NEPTUNE`): the name and version of the stack's library, the layout of
+the class's own vectors, and the offset of one library call. It goes to `DEVS:USBClasses`.
+Run on a Raspberry Pi 3B v1.2 without PiStorm (Emu68 26.0, Neptune 6.5 and dwc2usb.device 0.15
+in the ROM, lwip-amiga 1.9), 2026-12-30: link up at 100 Mbit/s full duplex, DHCP lease, 60 MB
+sent and fetched back identical five times, 10.3 to 10.7 MB/s received and 9.4 MB/s sent, no
+error counted. Those rates need a dwc2usb.device whose interrupts go through arm-intc.library
+on that machine; with the 0.15 release binary there the same class received 0.5 MB/s. Not run
+with Roadshow on Neptune.
+
 ## What works
 
 - Binding to the LAN9512/LAN9514 (`0424:EC00`) and the LAN9500 (`0424:9500`); chip reset and
