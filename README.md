@@ -41,6 +41,22 @@ error counted. Those rates need a dwc2usb.device whose interrupts go through arm
 on that machine; with the 0.15 release binary there the same class received 0.5 MB/s. Not run
 with Roadshow on Neptune.
 
+#### In a ROM
+
+`make` also builds `build/rom/smsc95xx.usbclass`, the same Neptune class made to sit in a ROM
+beside the stack (`-DSMSC_ROM`):
+
+- no writable section: `SysBase` is read at address 4, the tag lists are walked by the class
+  itself, and the `ENV:` settings below do not exist (the build fails if a `.data` or a `.bss`
+  comes back);
+- the class is a resident that exec starts at a cold start (priority -45, as Neptune's own ROM
+  classes), and a second resident in the same file, `smsc95xx ROM start` (-47), adds it to the
+  stack once Neptune's ROM start has brought the bus up.
+
+Run on the same Raspberry Pi 3B, 2026-12-30, in the extended ROM of Emu68-raspi-tools: the class
+is added and bound before the Workbench, with nothing in `DEVS:USBClasses`; 60 MB sent and fetched
+back identical. Do not keep a copy of the class on disk beside it.
+
 ## What works
 
 - Binding to the LAN9512/LAN9514 (`0424:EC00`) and the LAN9500 (`0424:9500`); chip reset and

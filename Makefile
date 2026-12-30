@@ -4,7 +4,8 @@
 # lives elsewhere:   make PREFIX=/opt/amiga
 #
 #   make              build build/smsc95xx.class (Poseidon 4.x) and
-#                     build/smsc95xx.usbclass (Neptune): one source, two stacks
+#                     build/smsc95xx.usbclass (Neptune): one source, two stacks;
+#                     and build/rom/smsc95xx.usbclass, the Neptune class for a ROM
 #   make fpucheck     prove the binary contains no FPU instructions
 #   make clean
 
@@ -34,10 +35,11 @@ CFLAGS := -nostdlib -nostartfiles -O2 -Wall -Wextra -Werror \
 SRCS := src/smsc95xx.class.c src/lan95.c src/platform.c src/data.c src/sana.c
 BIN  := $(BUILD)/smsc95xx.class
 NEP  := $(BUILD)/smsc95xx.usbclass
+ROM  := $(BUILD)/rom/smsc95xx.usbclass
 HDRS := $(wildcard include/*.h)
 
 .PHONY: all clean fpucheck
-all: $(BIN) $(NEP)
+all: $(BIN) $(NEP) $(ROM)
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -54,8 +56,18 @@ $(NEP): $(SRCS) $(HDRS) $(BIN) | $(BUILD)
 	$(CC) $(CFLAGS) -DSTACK_NEPTUNE -o $@ $(SRCS)
 	@ls -la $@
 
-fpucheck: $(BIN) $(NEP)
-	@n=$$($(OBJDUMP) -d $(BIN) $(NEP) 2>/dev/null | awk -F'\t' 'NF>=3 {split($$3,a," "); print a[1]}' | grep -ciE '^f'); \
+# The Neptune class for a ROM: a resident that exec starts by itself, with a
+# second resident that hands it to the stack, and no writable section at all
+# (SysBase is the long word at address 4). The check fails the build if a
+# .data or a .bss comes back.
+$(ROM): $(SRCS) $(HDRS) $(NEP) | $(BUILD)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DSTACK_NEPTUNE -DSMSC_ROM -Wl,--defsym,_SysBase=4 -o $@ $(SRCS)
+	@if $(OBJDUMP) -h $@ | grep -qE '\.(data|bss)'; then echo "ERROR: $@ has a writable section"; rm -f $@; exit 1; fi
+	@ls -la $@
+
+fpucheck: $(BIN) $(NEP) $(ROM)
+	@n=$$($(OBJDUMP) -d $(BIN) $(NEP) $(ROM) 2>/dev/null | awk -F'\t' 'NF>=3 {split($$3,a," "); print a[1]}' | grep -ciE '^f'); \
 	  if [ "$$n" -eq 0 ]; then echo "no FPU instructions"; else echo "FPU instructions: $$n"; exit 1; fi
 
 clean:

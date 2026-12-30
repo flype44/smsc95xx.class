@@ -24,6 +24,7 @@
 #include <dos/var.h>
 #include <proto/dos.h>
 
+#include "romable.h"
 #include "psd_api.h"
 #include "smsc95xx_regs.h"
 #include "smsc95xx.h"
@@ -58,11 +59,29 @@
 #define STACK_LIBNAME   "poseidon.library"
 #define STACK_LIBVER    4
 #endif
-#define CLASS_PRI   0
+#ifdef SMSC_ROM
+/*
+ * In a ROM the class is a resident that exec initialises at a cold start, as
+ * Neptune's own ROM classes are (priority -45), so that the stack finds it by
+ * its name. "smsc95xx ROM start" then runs after "Neptune ROM Init" (-46),
+ * which brings the bus up, and before the boot menu (-50) and strap (-60).
+ */
+#define CLASS_FLAGS     (RTF_AUTOINIT + RTF_COLDSTART)  /* "|" starts a comment for the assembler */
+#define CLASS_PRI       -45
+#define ROMSTART_PRI    -47
+/* A scan goes on from here: it must not step over the second resident. */
+#define CLASS_ENDSKIP   "romstart"
+#else
+#define CLASS_FLAGS     RTF_AUTOINIT
+#define CLASS_ENDSKIP   "endcode"
+#define CLASS_PRI       0
+#endif
 
+#ifndef SMSC_ROM
 struct ExecBase    *SysBase;
 struct Library     *UtilityBase;
 struct DosLibrary  *DOSBase;
+#endif
 
 /*
  * A library with a ROMTag must begin with moveq #-1,d0 so that a user who
@@ -81,16 +100,34 @@ extern const ULONG init_table[4];
 asm("romtag:                                \n"
     "       dc.w    "XSTR(RTC_MATCHWORD)"   \n"
     "       dc.l    romtag                  \n"
-    "       dc.l    endcode                 \n"
-    "       dc.b    "XSTR(RTF_AUTOINIT)"    \n"
+    "       dc.l    "CLASS_ENDSKIP"         \n"
+    "       dc.b    "XSTR(CLASS_FLAGS)"     \n"
     "       dc.b    "XSTR(CLASS_VERSION)"   \n"
     "       dc.b    "XSTR(NT_LIBRARY)"      \n"
     "       dc.b    "XSTR(CLASS_PRI)"       \n"
     "       dc.l    _class_name             \n"
     "       dc.l    _class_id_string        \n"
     "       dc.l    _init_table             \n"
+#ifdef SMSC_ROM
+    /* The second resident of the ROM build: it runs once Neptune's own ROM
+     * start has brought the bus up, and hands this class to the stack. */
+    "romstart:                              \n"
+    "       dc.w    "XSTR(RTC_MATCHWORD)"   \n"
+    "       dc.l    romstart                \n"
+    "       dc.l    endcode                 \n"
+    "       dc.b    "XSTR(RTF_COLDSTART)"   \n"
+    "       dc.b    "XSTR(CLASS_VERSION)"   \n"
+    "       dc.b    "XSTR(NT_UNKNOWN)"      \n"
+    "       dc.b    "XSTR(ROMSTART_PRI)"    \n"
+    "       dc.l    _romstart_name          \n"
+    "       dc.l    _class_id_string        \n"
+    "       dc.l    _rom_start              \n"
+#endif
     "endcode:                               \n");
 
+#ifdef SMSC_ROM
+const char romstart_name[]   = "smsc95xx ROM start";
+#endif
 const char class_name[]      = CLASS_NAME;
 const char class_id_string[] = "$VER: " CLASS_NAME " " XSTR(CLASS_VERSION) "."
                                XSTR(CLASS_REVISION) " (" CLASS_DATE ")";
@@ -849,7 +886,11 @@ static struct Smsc95xxClass *lib_init(
     struct Smsc95xxClass *cb asm("d0"), BPTR seglist asm("a0"),
     struct ExecBase *sysbase asm("a6"))
 {
+#ifdef SMSC_ROM
+    (void)sysbase;
+#else
     SysBase = sysbase;
+#endif
     cb->seglist = seglist;
 
     cb->lib.lib_Node.ln_Type = NT_LIBRARY;
@@ -859,6 +900,11 @@ static struct Smsc95xxClass *lib_init(
     cb->lib.lib_Revision = CLASS_REVISION;
     cb->lib.lib_IdString = (APTR)class_id_string;
 
+#ifdef SMSC_ROM
+    cb->dev = sana_dev_create();
+    if (!cb->dev)
+        return NULL;
+#else
     UtilityBase = OpenLibrary("utility.library", 39);
     if (!UtilityBase)
         return NULL;
@@ -873,8 +919,28 @@ static struct Smsc95xxClass *lib_init(
         CloseLibrary(UtilityBase);
         return NULL;
     }
+#endif
     return cb;
 }
+
+#ifdef SMSC_ROM
+/*
+ * The init of the resident "smsc95xx ROM start". Neptune's ROM start adds
+ * the classes it knows by name and this one is not among them: add it, and
+ * let the stack bind it to a LAN95xx that is already on the bus.
+ */
+ULONG __attribute__((used)) rom_start(void)
+{
+    struct Library *ps = OpenLibrary(STACK_LIBNAME, STACK_LIBVER);
+
+    if (ps) {
+        if (psdAddClass(ps, (CONST_STRPTR)class_name, 0))
+            psdClassScan(ps);
+        CloseLibrary(ps);
+    }
+    return 0;
+}
+#endif
 
 static struct Smsc95xxClass *lib_open(struct Smsc95xxClass *cb asm("a6"))
 {
@@ -910,8 +976,10 @@ static BPTR lib_expunge(struct Smsc95xxClass *cb asm("a6"))
 
     seglist = cb->seglist;
     Remove(&cb->lib.lib_Node);
+#ifndef SMSC_ROM
     CloseLibrary((struct Library *)DOSBase);
     CloseLibrary(UtilityBase);
+#endif
     FreeMem((APTR)((ULONG)cb - cb->lib.lib_NegSize),
             cb->lib.lib_NegSize + cb->lib.lib_PosSize);
     return seglist;

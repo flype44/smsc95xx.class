@@ -86,6 +86,31 @@
 #define PSD_LVO_BORROWLOCKSWAIT 582   /* AROS has -576: 4.5 has one more function before it */
 #endif
 
+#ifdef SMSC_ROM
+/* What the ROM start of the class needs (neptune.sfd): the class is added by its name, then bound. */
+#define PSD_LVO_ADDCLASS        210
+#define PSD_LVO_CLASSSCAN       222
+
+static inline APTR psdAddClass(struct Library *b, CONST_STRPTR name, ULONG vers)
+{
+    register struct Library *a6 __asm("a6") = b;
+    register CONST_STRPTR a1 __asm("a1") = name;
+    register ULONG d0 __asm("d0") = vers;
+    __asm volatile ("jsr -%c[lvo](%%a6)"
+        : "+r"(d0), "+r"(a1) : "r"(a6), [lvo] "i"(PSD_LVO_ADDCLASS)
+        : "d1", "a0", "memory", "cc");
+    return (APTR)d0;
+}
+
+static inline void psdClassScan(struct Library *b)
+{
+    register struct Library *a6 __asm("a6") = b;
+    __asm volatile ("jsr -%c[lvo](%%a6)"
+        : : "r"(a6), [lvo] "i"(PSD_LVO_CLASSSCAN)
+        : "d0", "d1", "a0", "a1", "memory", "cc");
+}
+#endif
+
 static inline void psdDelayMS(struct Library *b, ULONG ms)
 {
     register struct Library *a6 __asm("a6") = b;

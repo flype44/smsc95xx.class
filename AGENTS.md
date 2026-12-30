@@ -24,6 +24,9 @@ make PREFIX=<toolchain> fpucheck
 Output: `build/smsc95xx.class` (Poseidon 4.x) and `build/smsc95xx.usbclass` (Neptune, the same
 sources with `-DSTACK_NEPTUNE`; what differs is in one block at the head of
 `src/smsc95xx.class.c`, the function table at its end and one offset in `include/psd_api.h`).
+A third output, `build/rom/smsc95xx.usbclass` (`-DSMSC_ROM`), is the Neptune class for a ROM: no
+writable section (never add a global variable; `include/romable.h` says what stands in for the
+library bases), a resident started by exec and a second resident that adds the class to the stack.
 A change must leave the Poseidon binary as it was unless it is meant for it: build before and
 after with the same `DATE=` and compare. The build is `-nostdlib -m68040 -msoft-float`. With this NDK
 `STRPTR` is `unsigned char *`, hence `-Wno-pointer-sign`. No FPU instruction is allowed

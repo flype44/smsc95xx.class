@@ -29,13 +29,16 @@
 #include <proto/exec.h>
 #include <proto/utility.h>
 
+#include "romable.h"
 #include "smsc95xx_regs.h"
 #include "smsc95xx.h"
 
 #define STR(s)  #s
 #define XSTR(s) STR(s)
 
+#ifndef SMSC_ROM
 extern struct Library *UtilityBase;
+#endif
 
 #define DEV_ID_STRING "smsc95xx.device " XSTR(CLASS_VERSION) "." \
                       XSTR(CLASS_REVISION) " (" CLASS_DATE ")"
