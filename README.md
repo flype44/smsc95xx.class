@@ -9,7 +9,7 @@ no network driver for it on AmigaOS. `smsc95xx.class` is a class for the Poseido
 that binds to the LAN95xx and provides `smsc95xx.device`, a SANA-II network device that
 Roadshow (and any other SANA-II stack) can use.
 
-> **Status: work in progress (version 0.18).** It works and is stable in the tests done so
+> **Status: work in progress (version 0.19).** It works and is stable in the tests done so
 > far (DHCP, ping, large downloads and uploads, a USB stick on the same hub), but it is young:
 > it has been tested on one machine only, see [Status and limits](#status-and-limits).
 
@@ -62,7 +62,8 @@ back identical. Do not keep a copy of the class on disk beside it.
 - Binding to the LAN9512/LAN9514 (`0424:EC00`) and the LAN9500 (`0424:9500`); chip reset and
   initialisation, internal PHY, auto-negotiation, link state (10/100 Mbit/s, half/full duplex).
 - MAC address taken from the device tree (`local-mac-address` of `/aliases/ethernet0`, set by
-  the Raspberry Pi firmware), with the VideoCore mailbox as fallback. The Pi 3 has no EEPROM.
+  the Raspberry Pi firmware). The Pi 3 has no EEPROM: without that property the class does
+  not start. It never talks to the VideoCore mailbox.
 - A SANA-II device, `smsc95xx.device`, created by the class when it is loaded:
   `CMD_READ`, `CMD_WRITE`, broadcast and multicast writes, device query (old and new style),
   station address, multicast addresses and ranges (hardware hash filter), promiscuous mode,

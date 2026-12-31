@@ -231,11 +231,8 @@ BOOL data_send_arp_probe(struct Smsc95xxBinding *b, ULONG target_ip);
 BOOL data_pipe_done(struct Smsc95xxBinding *b, APTR pipe);
 
 /* platform.c */
-#define PLAT_MAC_NONE           0
-#define PLAT_MAC_FROM_DT        1
-#define PLAT_MAC_FROM_MAILBOX   2
 BOOL plat_mac_valid(const UBYTE *mac);
-int  plat_get_mac(UBYTE *mac);
+BOOL plat_get_mac(UBYTE *mac);
 
 /* sana.c */
 struct Smsc95xxDev *sana_dev_create(void);

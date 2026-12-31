@@ -185,9 +185,6 @@ static void notify_ready(struct Smsc95xxBinding *b)
     Permit();
 }
 
-/* Fixed locally-administered address used only if the platform gives none. */
-static const UBYTE fallback_mac[6] = { 0x02, 0x80, 0xE1, 0x00, 0x00, 0x01 };
-
 static void log_mac(struct Smsc95xxBinding *b, STRPTR text, const UBYTE *mac)
 {
     ULONG args[7];
@@ -237,7 +234,7 @@ static BOOL bring_up_chip(struct Smsc95xxBinding *b)
     ULONG idrev;
     ULONG args[8];
     UBYTE reg_mac[6];
-    int src, step;
+    int step;
     UWORD id1 = 0, id2 = 0;
 
     if (!lan95_read_reg(b, LAN95_ID_REV, &idrev)) {
@@ -250,17 +247,15 @@ static BOOL bring_up_chip(struct Smsc95xxBinding *b)
     args[1] = b->chip_rev;
     smsc_log(b->ps, PSD_MSG_INFO, "LAN95xx chip id %04lx, revision %04lx.", args);
 
-    /* The Pi 3 has no EEPROM: take the board's address from the platform. */
+    /* The Pi 3 has no EEPROM: the board's address comes from the device
+     * tree, or the class does not start. */
     b->phy = LAN95_PHY_ADDR;
-    src = plat_get_mac(b->mac);
-    if (src == PLAT_MAC_NONE) {
-        CopyMem((APTR)fallback_mac, b->mac, 6);
-        log_mac(b, (STRPTR)"No board MAC found, using fallback", b->mac);
-    } else {
-        log_mac(b, (STRPTR)(src == PLAT_MAC_FROM_DT ? "Board MAC (device tree)"
-                                                    : "Board MAC (mailbox)"),
-                b->mac);
+    if (!plat_get_mac(b->mac)) {
+        smsc_log(b->ps, PSD_MSG_FAIL,
+                 "No board MAC address in the device tree: not started.", args);
+        return FALSE;
     }
+    log_mac(b, (STRPTR)"Board MAC (device tree)", b->mac);
 
     /* Receive format switches, for trying things out on a running system:
      * ENV:smsc95xx.single selects one frame per transfer, ENV:smsc95xx.nobir

@@ -29,7 +29,7 @@ Everything below runs on top of Poseidon, which sits on a DWC2 host controller d
 | `src/lan95.c` | Register access by vendor control requests, MII/PHY, chip initialisation, link polling, receive filter |
 | `src/data.c` | Bulk endpoints and pipes, receive framing (several frames per transfer), transmit framing |
 | `src/sana.c` | The SANA-II device: device vectors, units, openers, commands, receive delivery, transmit queue, multicast, events, abort |
-| `src/platform.c` | Where the board MAC comes from: device tree, then the VideoCore mailbox |
+| `src/platform.c` | Where the board MAC comes from: the device tree, and nothing else |
 | `include/psd_api.h` | The part of the Poseidon ABI that is used: tags, request types, register-based call stubs |
 | `include/dt_api.h` | The same for `devicetree.resource` |
 | `include/smsc95xx_regs.h` | Hardware facts: registers, bits, frame headers |
