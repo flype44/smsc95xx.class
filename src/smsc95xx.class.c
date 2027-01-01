@@ -958,6 +958,11 @@ static BPTR lib_expunge(struct Smsc95xxClass *cb asm("a6"))
 {
     BPTR seglist;
 
+    /* Started from a ROM: there is no seglist to give back and nothing could
+     * load the class again until the next reset. It stays, with its device. */
+    if (!cb->seglist)
+        return 0;
+
     if (cb->lib.lib_OpenCnt > 0) {
         cb->lib.lib_Flags |= LIBF_DELEXP;
         return 0;
